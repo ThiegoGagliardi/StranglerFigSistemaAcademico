@@ -1,10 +1,10 @@
 {
   "Routes": [
     {
-      "DownstreamPathTemplate": "/api/cursos/{everything}",
+      "DownstreamPathTemplate": "/api/curso/{everything}",
       "DownstreamScheme": "http",
       "DownstreamHostAndPorts": [ { "Host": "cursos_ms_container", "Port": 8060 } ],
-      "UpstreamPathTemplate": "/api/cursos/{everything}",
+      "UpstreamPathTemplate": "/api/curso/{everything}",
       "UpstreamHttpMethod": [ "Get", "Post", "Put", "Delete" ],
       "SwaggerKey": "cursos"
     },
@@ -20,6 +20,7 @@
   "SwaggerEndPoints": [
     {
       "Key": "cursos",
+      "TakeActualDocument": true,
       "Config": [
         {
           "Name": "Microsserviço de Cursos",
@@ -30,11 +31,12 @@
     },
     {
       "Key": "monolito",
+      "TakeActualDocument": true,
       "Config": [
         {
           "Name": "Monolito Acadêmico",
           "Version": "v1",
-          "Url": "http://sistemaacademicoapp_container:8080/swagger/v1/swagger.json"
+          "Url": "http://sistemaacademicoapp_container:8080/swagger/v1/swagger.json"                  
         }
       ]
     }
