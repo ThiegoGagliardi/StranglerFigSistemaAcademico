@@ -1,0 +1,15 @@
+FROM mcr.microsoft.com/dotnet/sdk:8.0
+WORKDIR /src
+
+# Copia arquivos de projeto e restaura
+COPY ["SistemaAcademicoApiGateway/SistemaAcademicoApiGateway.csproj", "SistemaAcademicoApiGateway/"]
+RUN dotnet restore "SistemaAcademicoApiGateway/SistemaAcademicoApiGateway.csproj"
+
+# Copia o restante do código
+COPY . .
+
+WORKDIR "/src/SistemaAcademicoApiGateway"
+
+# O segredo do Hot Reload: dotnet watch
+# --non-interactive: evita que ele peça confirmação para reiniciar
+ENTRYPOINT ["dotnet", "watch", "run", "--urls", "http://0.0.0.0:80"]

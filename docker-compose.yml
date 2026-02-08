@@ -1,0 +1,94 @@
+services:
+  # SQL Server Express
+  sqlserver-db:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    container_name: mssql_db
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_SA_PASSWORD: "S3nh@Academi.c0" 
+      MSSQL_PID: "Express"
+    ports:
+      - "1433:1433"
+    volumes:
+      - sqldata:/var/opt/mssql
+    restart: always
+    healthcheck:
+      # Adicionado o parâmetro -C para confiar no certificado durante o healthcheck
+      test: [ "CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P \"S3nh@Academi.c0\" -Q \"SELECT 1\" || exit 1" ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  # Migrations: Só roda quando o banco está saudável
+  migrations:
+    build:
+      context: .
+      dockerfile: dockerfile.migrations
+    depends_on:
+      sqlserver-db:
+        condition: service_healthy
+    environment:
+      DB_CONNECTION_STRING: "Server=sqlserver-db,1433;Database=SistemaAcademicoBD;User Id=sa;Password=S3nh@Academi.c0;TrustServerCertificate=True"
+
+  # O Monolito (Legado) - Configurado para Hot Reload
+  sistemaacademicoapp-api:
+    build:
+      context: .
+      target: debug
+      dockerfile: dockerfile.monolito
+    container_name: sistemaacademicoapp_container
+    ports:
+      - "8080:8080"    
+    environment:
+      DB_CONNECTION_STRING: "Server=sqlserver-db,1433;Database=SistemaAcademicoBD;User Id=sa;Password=S3nh@Academi.c0;TrustServerCertificate=True"
+      ASPNETCORE_ENVIRONMENT: "Development"
+      DOTNET_USE_POLLING_FILE_WATCHER: "1" # Importante para Hot Reload
+    volumes:
+      - .:/src # Mapeia o código para hot reload
+    depends_on:
+      migrations:
+        condition: service_completed_successfully
+    restart: always
+
+  # Microsserviço de Cursos - Configurado para Hot Reload
+  cursos-ms:
+    build:
+      context: .
+      target: debug
+      dockerfile: curso.dockerfile
+    container_name: cursos_ms_container
+    ports:
+      - "8060:8060"
+    environment:
+      DB_CONNECTION_STRING: "Server=sqlserver-db,1433;Database=CursosBD;User Id=sa;Password=S3nh@Academi.c0;TrustServerCertificate=True"
+      ASPNETCORE_ENVIRONMENT: "Development"
+      DOTNET_USE_POLLING_FILE_WATCHER: "1"
+    volumes:
+      - .:/src # Mapeia o código para hot reload
+    depends_on:
+      migrations:
+        condition: service_completed_successfully
+    restart: always
+
+  # API Gateway (Ocelot)
+  api-gateway:
+    build:
+      context: .
+      dockerfile: dockerfile.gateway
+    container_name: api_gateway_container
+    ports:
+      - "8000:80"
+    volumes:
+      - .:/src
+    environment:
+      DOTNET_USE_POLLING_FILE_WATCHER: "1"
+    depends_on:
+      sistemaacademicoapp-api:
+        condition: service_started # Gateway espera a API subir
+      cursos-ms:
+        condition: service_started
+    restart: always
+
+volumes:
+  sqldata:
